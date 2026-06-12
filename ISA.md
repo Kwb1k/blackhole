@@ -129,22 +129,22 @@ A Vite project in `C:\Users\kubik\Desktop\Blackhole` that builds with zero error
 
 ### Repo & Vercel Deploy (iteration 3)
 
-- [ ] ISC-57: Git repository initialized at project root with branch `main` (probe: git rev-parse).
-- [ ] ISC-58: .gitignore excludes node_modules, dist, and .claude local tooling (probe: Read).
-- [ ] ISC-59: Initial commit tracks index.html, src/ (3 files), package.json, bun.lock, ISA.md, README.md (probe: git ls-files).
-- [ ] ISC-60: Anti: zero node_modules/ or dist/ paths tracked by git (probe: git ls-files filter).
-- [ ] ISC-61: Anti: no .env or credential-looking files committed (probe: git ls-files filter).
-- [ ] ISC-62: GitHub repo exists under the authed account and is reachable (probe: gh repo view).
-- [ ] ISC-63: Remote main HEAD equals local HEAD after push (probe: git ls-remote vs rev-parse).
-- [ ] ISC-64: Vercel project exists and is linked to this app (probe: Vercel MCP get_project / deploy result).
-- [ ] ISC-65: Production deployment build completes with zero errors (probe: Vercel build logs).
-- [ ] ISC-66: Production URL returns HTTP 200 with text/html (probe: curl).
-- [ ] ISC-67: Deployed HTML contains the Gargantua title and module script tag (probe: curl body).
-- [ ] ISC-68: Deployed hashed JS asset returns HTTP 200 (probe: curl asset URL from HTML).
-- [ ] ISC-69: Deployed asset filename hash matches a fresh local `bun run build` output (probe: compare).
-- [ ] ISC-70: README.md present with description, controls, local run, and deploy notes (probe: Read).
-- [ ] ISC-71: Vercel deployment state is READY on production target (probe: MCP get_deployment).
-- [ ] ISC-72: Antecedent: deployed HTML carries the mobile viewport-fit meta so the phone demo path survives deploy (probe: curl body grep).
+- [x] ISC-57: Git repository initialized at project root with branch `main` (probe: git rev-parse).
+- [x] ISC-58: .gitignore excludes node_modules, dist, and .claude local tooling (probe: Read).
+- [x] ISC-59: Initial commit tracks index.html, src/ (3 files), package.json, bun.lock, ISA.md, README.md (probe: git ls-files).
+- [x] ISC-60: Anti: zero node_modules/ or dist/ paths tracked by git (probe: git ls-files filter).
+- [x] ISC-61: Anti: no .env or credential-looking files committed (probe: git ls-files filter).
+- [x] ISC-62: GitHub repo exists under the authed account and is reachable (probe: gh repo view).
+- [x] ISC-63: Remote main HEAD equals local HEAD after push (probe: git ls-remote vs rev-parse).
+- [x] ISC-64: Vercel project exists and is linked to this app (probe: Vercel MCP get_project / deploy result).
+- [x] ISC-65: Production deployment build completes with zero errors (probe: Vercel deployment READY in 3.2s).
+- [x] ISC-66: Production URL returns HTTP 200 with text/html (probe: curl).
+- [x] ISC-67: Deployed HTML contains the Gargantua title and module script tag (probe: curl body).
+- [x] ISC-68: Deployed hashed JS asset returns HTTP 200 (probe: curl asset URL from HTML).
+- [x] ISC-69: Deployed asset filename hash matches a fresh local `bun run build` output (probe: compare).
+- [x] ISC-70: README.md present with description, controls, local run, and deploy notes (probe: Read).
+- [x] ISC-71: Vercel deployment state is READY on production target (probe: MCP get_deployment).
+- [x] ISC-72: Antecedent: deployed HTML carries the mobile viewport-fit meta so the phone demo path survives deploy (probe: curl body grep).
 
 ## Test Strategy
 
