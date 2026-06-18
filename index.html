@@ -61,6 +61,36 @@
       #hint.hidden {
         opacity: 0;
       }
+      #fps {
+        display: none;
+        position: fixed;
+        left: max(12px, env(safe-area-inset-left));
+        bottom: max(12px, env(safe-area-inset-bottom));
+        color: rgba(255, 255, 255, 0.4);
+        font: 11px/1.3 ui-monospace, 'Cascadia Mono', monospace;
+        pointer-events: none;
+        z-index: 10;
+      }
+      #palette-toast {
+        position: fixed;
+        left: 50%;
+        top: max(18px, env(safe-area-inset-top));
+        transform: translateX(-50%);
+        padding: 6px 14px;
+        border-radius: 6px;
+        background: rgba(8, 12, 24, 0.72);
+        border: 1px solid rgba(80, 110, 180, 0.22);
+        color: rgba(210, 220, 255, 0.9);
+        font: 12px/1.3 system-ui, -apple-system, sans-serif;
+        letter-spacing: 0.06em;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.35s ease;
+        z-index: 10;
+      }
+      #palette-toast.visible {
+        opacity: 1;
+      }
 
       /* Dark glass theme for lil-gui */
       .lil-gui {
@@ -95,6 +125,8 @@
   </head>
   <body>
     <div id="hint"></div>
+    <div id="fps"></div>
+    <div id="palette-toast"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

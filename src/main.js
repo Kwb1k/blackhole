@@ -19,10 +19,20 @@ import fragmentShader from './blackhole.frag?raw';
 const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
 const IS_SMALL = Math.min(window.innerWidth, window.innerHeight) < 700;
 
+// Quality tiers — Smooth uses adaptive lite mode while dragging (see setInteracting).
+const QUALITY_ORDER = ['Smooth', 'Low', 'Medium', 'High', 'Ultra'];
 const QUALITY = {
-  Low: { steps: 110, scale: 0.5 },
-  Medium: { steps: 210, scale: 0.75 },
-  High: { steps: 340, scale: 1.0 },
+  Smooth: {
+    steps: 235,
+    scale: 0.8,
+    dprCap: 1.5,
+    adaptive: true,
+    interact: { steps: 130, scale: 0.55, dprCap: 1.25 },
+  },
+  Low: { steps: 110, scale: 0.5, dprCap: 1.5 },
+  Medium: { steps: 210, scale: 0.75, dprCap: 1.75 },
+  High: { steps: 260, scale: 0.85, dprCap: 1.5 },
+  Ultra: { steps: 340, scale: 1.0, dprCap: 2.0 },
 };
 
 const PALETTES = { Nebula: 0, Gargantua: 1, Inferno: 2 };
@@ -52,11 +62,20 @@ const params = {
   thickness: 0.22,
   turbulence: 1.0,
   starDensity: 1.0,
-  quality: IS_TOUCH ? 'Low' : 'Medium',
+  quality: IS_TOUCH ? 'Low' : 'Smooth',
+  showFps: false,
   view: 'Default',
 };
 
 const hint = document.getElementById('hint');
+const fpsEl = document.getElementById('fps');
+const paletteToast = document.getElementById('palette-toast');
+let paletteToastTimer = null;
+
+// Adaptive quality — lite rendering while the camera moves (Smooth preset only).
+let interacting = false;
+let interactRestoreTimer = null;
+let wheelRestoreTimer = null;
 
 // ----- Renderer (with WebGL fallback) -----
 let renderer;
@@ -213,6 +232,14 @@ function syncParamsToScene() {
   controls.autoRotateSpeed = params.autoOrbitSpeed;
 }
 
+function showPaletteToast(name) {
+  if (!paletteToast) return;
+  paletteToast.textContent = name;
+  paletteToast.classList.add('visible');
+  clearTimeout(paletteToastTimer);
+  paletteToastTimer = setTimeout(() => paletteToast.classList.remove('visible'), 1100);
+}
+
 function applyPalette(name) {
   params.palette = name;
   uniforms.uPalette.value = PALETTES[name];
@@ -230,7 +257,14 @@ function applyPalette(name) {
   uniforms.uNebula.value = params.nebula;
   if (colorTempCtrl) colorTempCtrl.updateDisplay();
   if (nebulaCtrl) nebulaCtrl.updateDisplay();
+  if (paletteCtrl) paletteCtrl.updateDisplay();
   scheduleUrlSync();
+}
+
+function togglePaletteAB() {
+  const next = params.palette === 'Nebula' ? 'Gargantua' : 'Nebula';
+  applyPalette(next);
+  showPaletteToast(next);
 }
 
 // ----- URL state sync -----
@@ -340,7 +374,13 @@ const gui = new GUI({
 if (IS_TOUCH || IS_SMALL) gui.close();
 
 const fLook = gui.addFolder('Look');
-fLook.add(params, 'palette', Object.keys(PALETTES)).name('Palette').onChange(applyPalette);
+const paletteCtrl = fLook
+  .add(params, 'palette', Object.keys(PALETTES))
+  .name('Palette')
+  .onChange((v) => {
+    applyPalette(v);
+    showPaletteToast(v);
+  });
 const colorTempCtrl = fLook
   .add(params, 'colorTemp', 0, 1, 0.01)
   .name('Color temperature')
@@ -431,12 +471,17 @@ fRender
   .name('Star density')
   .onChange((v) => (uniforms.uStarDensity.value = v));
 fRender
-  .add(params, 'quality', Object.keys(QUALITY))
+  .add(params, 'quality', QUALITY_ORDER)
   .name('Quality')
   .onChange(() => {
+    interacting = false;
+    clearTimeout(interactRestoreTimer);
     applyQuality();
     scheduleUrlSync();
   });
+const showFpsCtrl = fRender.add(params, 'showFps').name('Show FPS').onChange((v) => {
+  if (fpsEl) fpsEl.style.display = v ? 'block' : 'none';
+});
 
 const fActions = gui.addFolder('Actions');
 fActions.add(actions, 'saveScreenshot').name('Save screenshot');
@@ -457,10 +502,24 @@ function onResize() {
   uniforms.uResolution.value.copy(drawSize);
 }
 
+function getEffectiveQuality() {
+  const base = QUALITY[params.quality];
+  if (interacting && base.adaptive && base.interact) return base.interact;
+  return base;
+}
+
+function setInteracting(on) {
+  const base = QUALITY[params.quality];
+  if (!base?.adaptive) return;
+  if (interacting === on) return;
+  interacting = on;
+  applyQuality();
+}
+
 function applyQuality() {
-  const q = QUALITY[params.quality];
+  const q = getEffectiveQuality();
   uniforms.uMaxSteps.value = q.steps;
-  const dprCap = IS_TOUCH ? 1.5 : 2;
+  const dprCap = q.dprCap ?? (IS_TOUCH ? 1.5 : 2);
   const pr = Math.min(window.devicePixelRatio || 1, dprCap) * q.scale;
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);
@@ -475,14 +534,44 @@ applyStateFromHash();
 applyQuality();
 controls.addEventListener('end', scheduleUrlSync);
 
-// ----- Interaction hint -----
+// ----- Interaction hint + adaptive quality triggers -----
 if (hint) {
-  hint.textContent = IS_TOUCH ? 'drag to orbit · pinch to zoom' : 'drag to orbit · scroll to zoom';
+  hint.textContent = IS_TOUCH
+    ? 'drag to orbit · pinch to zoom · P toggles palette'
+    : 'drag to orbit · scroll to zoom · P toggles palette · F shows FPS';
   const hideHint = () => hint.classList.add('hidden');
   setTimeout(hideHint, 6000);
   renderer.domElement.addEventListener('pointerdown', hideHint, { once: true });
   window.addEventListener('wheel', hideHint, { once: true, passive: true });
 }
+
+renderer.domElement.addEventListener('pointerdown', () => setInteracting(true));
+renderer.domElement.addEventListener(
+  'wheel',
+  () => {
+    setInteracting(true);
+    clearTimeout(wheelRestoreTimer);
+    wheelRestoreTimer = setTimeout(() => setInteracting(false), 320);
+  },
+  { passive: true }
+);
+controls.addEventListener('start', () => setInteracting(true));
+controls.addEventListener('end', () => {
+  clearTimeout(interactRestoreTimer);
+  interactRestoreTimer = setTimeout(() => setInteracting(false), 280);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+    return;
+  }
+  if (e.key === 'p' || e.key === 'P') togglePaletteAB();
+  if (e.key === 'f' || e.key === 'F') {
+    params.showFps = !params.showFps;
+    if (fpsEl) fpsEl.style.display = params.showFps ? 'block' : 'none';
+    if (showFpsCtrl) showFpsCtrl.updateDisplay();
+  }
+});
 
 window.__bh = { camera, controls, params, uniforms, applyCameraPreset, applyPalette };
 window.__bh.setQuality = (q) => {
@@ -494,6 +583,7 @@ window.__bh.setPalette = (name) => applyPalette(name);
 // ----- Render loop -----
 let lastTime = performance.now();
 let firstFrame = true;
+const fpsSamples = [];
 
 function tick() {
   const now = performance.now();
@@ -501,6 +591,16 @@ function tick() {
   lastTime = now;
   uniforms.uTime.value += dt;
   uniforms.uDiskTime.value += dt * params.diskSpeed;
+
+  if (params.showFps && dt > 0) {
+    fpsSamples.push(1 / dt);
+    if (fpsSamples.length > 30) fpsSamples.shift();
+    if (fpsEl) {
+      const avg = fpsSamples.reduce((a, b) => a + b, 0) / fpsSamples.length;
+      const lite = interacting && QUALITY[params.quality]?.adaptive ? ' · lite' : '';
+      fpsEl.textContent = `${Math.round(avg)} fps${lite}`;
+    }
+  }
 
   controls.update();
   camera.updateMatrixWorld();

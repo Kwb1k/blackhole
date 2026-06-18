@@ -34,8 +34,20 @@ The GUI panel exposes:
 | **Look** | Palette (Nebula / Gargantua / Inferno), color temperature, nebula haze, ring boost |
 | **Accretion disk** | Rotation speed, inner/outer radius, thickness, turbulence |
 | **Camera** | View presets (Default, Edge-on, Top-down, Close-up), auto-orbit |
-| **Rendering** | Exposure, bloom intensity/radius/threshold, vignette, star density, quality |
+| **Rendering** | Exposure, bloom intensity/radius/threshold, vignette, star density, quality, FPS overlay |
 | **Actions** | Save screenshot (PNG), Copy link (shareable URL) |
+
+### Quality presets
+
+| Preset | Best for |
+|--------|----------|
+| **Smooth** (desktop default) | Buttery orbit — sharp when still, lite mode while dragging |
+| Low | Phones / weak GPUs |
+| Medium | Balanced fidelity |
+| High | Sharper still image (~50 fps target) |
+| Ultra | Max fidelity for screenshots (former High) |
+
+Press **P** to toggle Nebula ↔ Gargantua. Press **F** to show/hide FPS counter.
 
 Touch devices auto-default to Low quality with a collapsed panel.
 
