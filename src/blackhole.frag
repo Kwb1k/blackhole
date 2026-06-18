@@ -31,7 +31,10 @@ uniform float uDiskInner;
 uniform float uDiskOuter;
 uniform float uThickness;
 uniform float uTurbulence;
-uniform float uColorTemp;   // 0 = classic warm, 1 = blue-hot
+uniform float uColorTemp;   // 0 = cooler/bluer, 1 = hotter/brighter
+uniform float uPalette;     // 0 = Nebula (blue→orange), 1 = Gargantua, 2 = Inferno
+uniform float uNebula;      // background haze strength
+uniform float uRingBoost;   // photon-sphere corona intensity
 uniform float uStarDensity;
 
 const float RS       = 1.0;   // Schwarzschild radius — fixed constant, not a control
@@ -100,7 +103,9 @@ vec3 starLayer(vec3 rd, float scale, float thr) {
   float sel = hash13(id + 17.1);
   float star = step(thr, sel) * smoothstep(0.10, 0.0, d);
   float mag = 0.15 + 2.6 * pow(hash13(id + 5.5), 12.0); // few bright, many faint
-  vec3 tint = mix(vec3(0.72, 0.82, 1.0), vec3(1.0, 0.92, 0.82), h.x); // cold white bias
+  vec3 cool = mix(vec3(0.50, 0.68, 1.00), vec3(0.82, 0.90, 1.00), h.x);
+  vec3 warm = mix(vec3(1.00, 0.88, 0.72), vec3(1.00, 0.62, 0.42), h.y);
+  vec3 tint = mix(cool, warm, smoothstep(0.25, 0.85, h.z));
   return star * mag * tint;
 }
 
@@ -108,6 +113,24 @@ vec3 stars(vec3 rd) {
   if (uStarDensity <= 0.001) return vec3(0.0);
   float thr = 1.0 - 0.04 * uStarDensity;
   return starLayer(rd, 55.0, thr) + 0.7 * starLayer(rd, 103.0, thr);
+}
+
+// Faint procedural nebula — adds depth behind the starfield
+vec3 nebula(vec3 rd) {
+  if (uNebula <= 0.001) return vec3(0.0);
+  vec2 n1p = rd.xz * 2.8 + vec2(rd.y * 1.2 + 4.1, rd.y * 0.9 + 9.7);
+  vec2 n2p = vec2(rd.x * 4.5 + rd.z * 1.8 + 13.3, rd.y * 4.5 + rd.z * 0.7 + 7.1);
+  float n1 = fbm(n1p);
+  float n2 = vnoise(n2p);
+  float dens = pow(clamp(n1 * 0.65 + n2 * 0.35, 0.0, 1.0), 1.8);
+  vec3 deep = vec3(0.01, 0.025, 0.07);
+  vec3 mid = mix(vec3(0.03, 0.07, 0.16), vec3(0.07, 0.03, 0.12), n2);
+  vec3 col = mix(deep, mid, dens);
+  return col * uNebula;
+}
+
+vec3 sky(vec3 rd) {
+  return nebula(rd) + stars(rd);
 }
 
 // ---------------------------------------------------------------- accretion disk
@@ -136,13 +159,42 @@ float diskDensity(vec3 p, float r, float rin, float rout) {
   return env * vert * turb * norm;
 }
 
-// Approximate blackbody ramp: deep orange -> gold -> white-hot -> blue-white
-vec3 blackbody(float t) {
+// Palette ramps — cool outer gas → hot inner gas
+vec3 paletteNebula(float t) {
+  vec3 c = mix(vec3(0.06, 0.20, 0.98), vec3(0.22, 0.55, 1.00), smoothstep(0.0, 0.38, t));
+  c = mix(c, vec3(0.52, 0.76, 1.00), smoothstep(0.38, 0.68, t));
+  c = mix(c, vec3(0.92, 0.86, 0.68), smoothstep(0.68, 1.0, t));
+  c = mix(c, vec3(1.00, 0.62, 0.14), smoothstep(1.0, 1.38, t));
+  c = mix(c, vec3(1.00, 0.36, 0.03), smoothstep(1.38, 2.0, t));
+  return c;
+}
+
+vec3 paletteGargantua(float t) {
   vec3 c = mix(vec3(1.00, 0.18, 0.02), vec3(1.00, 0.45, 0.10), smoothstep(0.0, 0.55, t));
   c = mix(c, vec3(1.00, 0.80, 0.55), smoothstep(0.55, 1.0, t));
   c = mix(c, vec3(1.00, 0.96, 0.92), smoothstep(1.0, 1.45, t));
   c = mix(c, vec3(0.70, 0.82, 1.00), smoothstep(1.45, 2.2, t));
   return c;
+}
+
+vec3 paletteInferno(float t) {
+  vec3 c = mix(vec3(0.18, 0.04, 0.02), vec3(0.72, 0.10, 0.02), smoothstep(0.0, 0.45, t));
+  c = mix(c, vec3(1.00, 0.28, 0.04), smoothstep(0.45, 0.9, t));
+  c = mix(c, vec3(1.00, 0.58, 0.12), smoothstep(0.9, 1.35, t));
+  c = mix(c, vec3(1.00, 0.88, 0.55), smoothstep(1.35, 2.0, t));
+  return c;
+}
+
+vec3 diskColor(float t) {
+  if (uPalette < 0.5) return paletteNebula(t);
+  if (uPalette < 1.5) return paletteGargantua(t);
+  return paletteInferno(t);
+}
+
+float paletteBaseTemp() {
+  if (uPalette < 0.5) return mix(0.82, 1.52, uColorTemp);
+  if (uPalette < 1.5) return mix(1.18, 1.90, uColorTemp);
+  return mix(0.95, 1.68, uColorTemp);
 }
 
 // ---------------------------------------------------------------- main
@@ -162,8 +214,8 @@ void main() {
   if (pr2 > ENTRY_R * ENTRY_R) {
     float b = dot(-p, v);
     float det = b * b - pr2 + ENTRY_R * ENTRY_R;
-    if (det < 0.0) { // never approaches the hole: straight-line stars
-      gl_FragColor = vec4(stars(rd), 1.0);
+    if (det < 0.0) { // never approaches the hole: straight-line sky
+      gl_FragColor = vec4(sky(rd), 1.0);
       return;
     }
     p += v * max(b - sqrt(det), 0.0);
@@ -206,6 +258,15 @@ void main() {
     v += a * dt;          // semi-implicit Euler: stable for orbiting rays
     p += v * dt;
 
+    // [PHOTON] corona — sharp emissive halo at the photon sphere (r = 1.5 rs)
+    if (uRingBoost > 0.001 && T > 0.012) {
+      float ringProx = exp(-pow((r - 1.5 * RS) / 0.18, 2.0));
+      if (ringProx > 0.01) {
+        float ringTemp = paletteBaseTemp() * 1.35;
+        col += T * diskColor(ringTemp) * ringProx * 0.08 * uRingBoost * dt;
+      }
+    }
+
     if (nearDisk && T > 0.012) {
       float rr = length(p.xz);
       float dens = diskDensity(p, rr, rin, rout);
@@ -222,13 +283,12 @@ void main() {
         float shift = clamp(dopp * grav, 0.35, 2.4); // total observed shift
 
         // temperature: hotter inward (~r^-3/4), shifted by Doppler + gravity
-        float baseT = mix(1.18, 1.9, uColorTemp);
-        float temp = baseT * pow(rin / rr, 0.75) * shift;
+        float temp = paletteBaseTemp() * pow(rin / rr, 0.75) * shift;
 
         // emissivity: brighter inward, beamed by shift^3
         float em = pow(rin / rr, 3.0) * shift * shift * shift;
 
-        vec3 emCol = blackbody(temp) * em;
+        vec3 emCol = diskColor(temp) * em;
         float aDens = dens * dt;
         col += T * emCol * aDens * 2.6;
         T *= exp(-4.5 * aDens);
@@ -238,7 +298,7 @@ void main() {
   }
 
   // [STARS] escaped rays sample the sky with their FINAL bent direction
-  if (!captured) col += T * stars(normalize(v));
+  if (!captured) col += T * sky(normalize(v));
 
   // dither against gradient banding
   col += (hash12(gl_FragCoord.yx * 1.7) - 0.5) / 255.0;

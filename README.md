@@ -27,17 +27,34 @@ Open http://localhost:5173 — drag to orbit, scroll/pinch to zoom.
 
 ## Controls
 
-The GUI panel (top right) exposes disk rotation speed, color temperature,
-inner/outer radius, thickness, turbulence, star density, bloom intensity,
-auto-orbit cinematic mode, and a Low/Medium/High quality preset that scales
-both raymarch step count and render resolution. Touch devices auto-default to
-Low with a collapsed panel.
+The GUI panel exposes:
+
+| Folder | Controls |
+|--------|----------|
+| **Look** | Palette (Nebula / Gargantua / Inferno), color temperature, nebula haze, ring boost |
+| **Accretion disk** | Rotation speed, inner/outer radius, thickness, turbulence |
+| **Camera** | View presets (Default, Edge-on, Top-down, Close-up), auto-orbit |
+| **Rendering** | Exposure, bloom intensity/radius/threshold, vignette, star density, quality |
+| **Actions** | Save screenshot (PNG), Copy link (shareable URL) |
+
+Touch devices auto-default to Low quality with a collapsed panel.
+
+### Palettes
+
+- **Nebula** — blue outer disk → orange inner (default)
+- **Gargantua** — classic Interstellar white/gold
+- **Inferno** — deep red / amber
+
+### Shareable URLs
+
+Camera angle and look settings sync to the URL hash. Use **Copy link** to share
+an exact view — reloading the URL restores palette, exposure, bloom, and camera.
 
 ## Stack
 
 Vite + vanilla JavaScript + Three.js. GLSL shaders imported via Vite's `?raw`.
-Bloom via stock `EffectComposer` + `UnrealBloomPass` + `OutputPass` with ACES
-tone mapping over an HDR pipeline.
+Post-processing: `EffectComposer` → `UnrealBloomPass` → vignette → `OutputPass`
+with ACES tone mapping over an HDR pipeline.
 
 ```
 index.html
@@ -53,4 +70,4 @@ evidence for every feature.
 ## Deploy
 
 Static Vite build — `bun run build` outputs `dist/`. Deployed on Vercel with
-zero configuration.
+zero configuration at https://blackhole-one-mauve.vercel.app

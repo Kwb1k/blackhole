@@ -22,9 +22,23 @@
       body {
         position: fixed;
         inset: 0;
+        opacity: 0;
+        transition: opacity 1.2s ease;
         -webkit-tap-highlight-color: transparent;
         user-select: none;
         -webkit-user-select: none;
+      }
+      body.ready {
+        opacity: 1;
+      }
+      body.webgl-error canvas {
+        display: none;
+      }
+      #hint.error {
+        color: rgba(255, 140, 120, 0.85);
+        white-space: normal;
+        text-align: center;
+        max-width: 90vw;
       }
       canvas {
         display: block;
@@ -46,6 +60,36 @@
       }
       #hint.hidden {
         opacity: 0;
+      }
+
+      /* Dark glass theme for lil-gui */
+      .lil-gui {
+        --background-color: rgba(6, 8, 16, 0.72);
+        --widget-color: rgba(14, 18, 32, 0.88);
+        --hover-color: rgba(28, 36, 58, 0.92);
+        --focus-color: rgba(38, 48, 78, 0.95);
+        --title-background-color: rgba(10, 14, 26, 0.9);
+        --title-text-color: rgba(210, 220, 255, 0.92);
+        --text-color: rgba(195, 205, 230, 0.88);
+        --number-color: rgba(130, 175, 255, 0.95);
+        --string-color: rgba(255, 185, 120, 0.95);
+        --font-size: 11px;
+        --font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --widget-height: 22px;
+        --widget-radius: 4px;
+        --name-width: 48%;
+        --width: 260px;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(80, 110, 180, 0.18);
+        border-radius: 8px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      }
+      .lil-gui .title {
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-size: 10px;
       }
     </style>
   </head>
